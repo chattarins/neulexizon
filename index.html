@@ -914,7 +914,15 @@ html body .wbox .rowi .th{font-size:20px;line-height:1.4}
 #skinMenu .skc{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
 #skinColor{width:64px;height:36px;padding:0;border:1px solid var(--line2);border-radius:10px;background:none}
 
-#rail [data-v=sources],#sys [data-s=lock]{display:none!important}
+#rail [data-v=sources]{display:none!important}
+#pubLogin{width:min(360px,92vw);border:1px solid var(--line2);border-radius:24px;background:var(--solid);color:var(--text);padding:24px;text-align:center}
+#pubLogin::backdrop{background:var(--bg)}
+#pubLogin .pubLogo{width:64px;height:64px;margin:0 auto 8px;border-radius:20px;display:grid;place-items:center;background:var(--brand);color:var(--onbrand);font:700 30px var(--sans)}
+#pubLogin form{display:grid;gap:10px;margin-top:14px}
+#pubLogin input{font:16px var(--sans);padding:13px;border-radius:14px;border:1px solid var(--line2);background:var(--field);color:var(--text)}
+#pubLogin .btn{justify-content:center;min-height:48px;border-radius:14px}
+#pubMsg{min-height:22px;margin:8px 0;color:var(--brand)}
+#pubLogin small{color:var(--muted)}
 
 </style>
 </head>
@@ -947,7 +955,7 @@ html body .wbox .rowi .th{font-size:20px;line-height:1.4}
       <button class="btn small xo" data-act="export" data-t="export"></button>
       <button class="btn small xo" data-act="import" data-t="import"></button>
       <button class="btn small primary xo" data-act="add" data-t="addWord"></button>
-      <button class="btn small" data-s="lock" title="ล็อกแอป" aria-label="ล็อกแอป">🔒</button>
+      <button class="btn small" data-s="lock" title="ออกจากระบบ">ออกจากระบบ</button>
       <input type="file" id="file" accept=".json,application/json" hidden>
     </div>
 </header>
@@ -3556,7 +3564,7 @@ function rain(){
 }
 function paintPins(){$('#pins').querySelectorAll('i').forEach((e,i)=>e.classList.toggle('on',i<pin.length))}
 function lockApp(){
-  return unlock(true);
+  return pubLogin();
   locked=true;sset('nlx-unlocked',null);pin='';paintPins();
   if(dlg.open)dlg.close();
   $('#lock').className='';$('#lockbox').className='lockbox';$('#lockMsg').textContent='ใส่รหัส 4 หลัก';
@@ -3666,7 +3674,7 @@ function startSystem(){
 document.addEventListener("click",e=>{if(e.target.id==="ivimg")$("#ivbox").classList.toggle("big")});
 
 /* ---------- หน้าแอดมิน: เพิ่ม/ลบบัญชี ---------- */
-const isAdmin=()=>typeof PINHASH==='number'&&!ACCT;
+const isAdmin=()=>!!PINHASH&&!ACCT;
 function openAdmin(){
   if(!isAdmin())return;
   let d=$('#adm');
@@ -3699,6 +3707,46 @@ function paintAdmin(msg){
   <form><h4>สร้างบัญชีใหม่</h4><input name="nm" placeholder="ชื่อ" maxlength="20" autocomplete="off"><input name="pw" placeholder="รหัส 4 หลัก" inputmode="numeric" maxlength="4" autocomplete="off"><button class="btn primary">เพิ่มบัญชี</button></form>
   <div id="admMsg" role="status">${esc(msg)}</div>
   <small class="note">แต่ละบัญชีมีความคืบหน้าแยกกัน ส่วนคลังคำใช้ร่วมกัน</small>`;
+}
+
+/* ---------- ชุดสาธารณะ: เข้าสู่ระบบ / ออกจากระบบ (บัญชีเก็บในเครื่องนี้) ---------- */
+const SKEY='neulexizon-session';
+const userHash=(name,p)=>hash(name.toLowerCase()+':'+p);
+function enterUser(id){
+  store.set(SKEY,id);switchAcct(id);unlock(true);
+  const d=$('#pubLogin');if(d?.open)d.close();
+}
+function pubLogin(){
+  const saved=store.get(SKEY);
+  if(saved&&ACCTS.list.some(a=>a.id===saved)&&!ACCT)return enterUser(saved);
+  store.set(SKEY,'');unlock(true);
+  let d=$('#pubLogin');
+  if(!d){
+    d=document.createElement('dialog');d.id='pubLogin';document.body.append(d);
+    d.addEventListener('cancel',e=>e.preventDefault());
+    d.addEventListener('close',()=>{if(!store.get(SKEY))d.showModal()});
+    d.addEventListener('submit',e=>{
+      e.preventDefault();
+      const f=e.target,name=f.nm.value.trim(),p=f.pw.value,make=e.submitter?.value==='new',say=m=>{$('#pubMsg').textContent=m};
+      if(!name)return say('ใส่ชื่อบัญชี');
+      if(!/^\d{4}$/.test(p))return say('รหัสต้องเป็นตัวเลข 4 หลัก');
+      const found=ACCTS.list.find(a=>a.name.toLowerCase()===name.toLowerCase());
+      if(make){
+        if(found)return say('มีชื่อนี้แล้ว');
+        const a={id:Date.now().toString(36),name,h:userHash(name,p)};
+        /* บัญชีแรกรับความคืบหน้าที่เคยเล่นไว้ในเครื่องนี้ */
+        if(!ACCTS.list.length)for(const k of ['neulexizon-progress-v1','neulexizon-log-v1']){const v=store.get(k);if(v)store.set(k+'-'+a.id,v)}
+        ACCTS.list.push(a);saveAccts();return enterUser(a.id);
+      }
+      if(!found||found.h!==userHash(name,p))return say('ชื่อหรือรหัสไม่ถูกต้อง');
+      enterUser(found.id);
+    });
+  }
+  d.innerHTML=`<div class="pubLogo">늘</div><h2>Neulexizon</h2>
+  <form><input name="nm" placeholder="ชื่อ" maxlength="20" autocomplete="username"><input name="pw" type="password" placeholder="รหัส 4 หลัก" inputmode="numeric" maxlength="4" autocomplete="current-password">
+  <button class="btn primary" value="in">เข้าสู่ระบบ</button><button class="btn" value="new">สร้างบัญชีใหม่</button></form>
+  <div id="pubMsg" role="status"></div><small>บัญชีและความคืบหน้าเก็บไว้ในเครื่องนี้เท่านั้น</small>`;
+  if(!d.open)d.showModal();
 }
 
 /* ================= บันทึกการเรียน · พัฒนาการ · ทดสอบความจำ ================= */
@@ -4085,6 +4133,7 @@ Object.assign(KO,{'พัฒนาการของคุณ':'나의 성장','
 Object.assign(KO,{'เพิ่มเติม':'더보기','คลังคำ (ค้นหาคำ)':'단어장 (검색)','สลับสว่าง / มืด':'밝게 / 어둡게','ล็อกแอป':'앱 잠금','เรียนต่อ':'이어서 학습','เริ่มเรียนวันนี้':'오늘 학습 시작','ทำต่อจากที่ค้างไว้':'멈춘 곳부터 계속','มีคำรอทบทวน':'복습할 단어','เรียนคำใหม่ 10 ข้อ':'새 단어 10문항','คำศัพท์ตามหมวด':'주제별 단어','แตะหมวด แล้วเริ่มเรียนบทนั้น':'주제를 누르고 학습 시작','ข้อสอบ TOPIK II':'TOPIK II 시험','อ่าน · ฟัง · เขียน':'읽기 · 듣기 · 쓰기','ค้นหาคำศัพท์':'단어 검색','พิมพ์ภาษาเกาหลีหรือไทย':'한국어나 태국어로 입력','ซ่อนสรุป ▲':'요약 닫기 ▲','ดูสรุปการเรียน ▼':'학습 요약 보기 ▼'});
 Object.assign(KO,{'ย้อนกลับ':'뒤로','เลือกชุดคำที่จะสุ่ม':'뽑을 단어 세트 선택','ค้นในหมวดนี้… 한국어 / ไทย':'이 주제에서 검색… 한국어 / 태국어','ค้นในหมวดนี้':'이 주제에서 검색','ค้นในชุดนี้… 한국어 / ไทย':'이 세트에서 검색… 한국어 / 태국어','พิมพ์ภาษาเกาหลี แล้วกด Enter':'한국어를 입력하고 Enter','ภาพข้อสอบจริง':'실제 기출 이미지','ฟังเสียง':'듣기','ฟังช้า':'천천히 듣기','บันทึกคำ':'단어 저장','ปิด (Esc)':'닫기 (Esc)','ปิด':'닫기'});
 Object.assign(KO,{'บัญชีผู้ใช้':'사용자 계정','สร้างบัญชีใหม่':'새 계정 만들기','ชื่อ':'이름','เจ้าของ':'관리자','สมาชิก':'회원','(แอดมิน)':'(관리자)','เลือกสีเอง':'색 직접 고르기','ชื่อบัญชีใหม่':'새 계정 이름','รหัส 4 หลัก':'비밀번호 4자리','เพิ่มบัญชี':'계정 추가','ใส่ชื่อบัญชี':'계정 이름을 입력하세요','รหัสต้องเป็นตัวเลข 4 หลัก':'비밀번호는 숫자 4자리입니다','รหัสนี้มีคนใช้แล้ว':'이미 사용 중인 비밀번호입니다','เพิ่มบัญชีแล้ว':'계정을 추가했습니다','ลบบัญชีแล้ว':'계정을 삭제했습니다','กดอีกครั้งเพื่อลบ':'한 번 더 누르면 삭제','แต่ละบัญชีมีความคืบหน้าแยกกัน ส่วนคลังคำใช้ร่วมกัน':'계정마다 학습 기록은 따로, 단어장은 함께 씁니다'});
+Object.assign(KO,{'ออกจากระบบ':'로그아웃','เข้าสู่ระบบ':'로그인','มีชื่อนี้แล้ว':'이미 있는 이름입니다','ชื่อหรือรหัสไม่ถูกต้อง':'이름 또는 비밀번호가 틀렸습니다','บัญชีและความคืบหน้าเก็บไว้ในเครื่องนี้เท่านั้น':'계정과 학습 기록은 이 기기에만 저장됩니다'});
 const TH=/[\u0E01-\u0E5B]/, keys=Object.keys(KO).sort((a,b)=>b.length-a.length), seen=new WeakMap();
 const tr=s=>{
   if(!TH.test(s))return s;
@@ -4264,8 +4313,8 @@ const shut=()=>{sheet.classList.remove('open');more.classList.remove('on')};
 more.addEventListener('click',e=>{
   e.stopPropagation();
   if(sheet.classList.contains('open'))return shut();
-  const items=[['library','📚','คลังคำ (ค้นหาคำ)'],['sources','📖','ตามเล่ม'],['stats','📊','สถิติ'],['plan','🗓','แผนเรียน'],['admin','👤','บัญชีผู้ใช้'],['theme','🌓','สลับสว่าง / มืด'],['lock','🔒','ล็อกแอป']]
-    .filter(([v])=>v==='admin'?isAdmin():v==='theme'||(v==='lock'?!!PINHASH:!(v==='sources'&&!BOOKS.length)));
+  const items=[['library','📚','คลังคำ (ค้นหาคำ)'],['sources','📖','ตามเล่ม'],['stats','📊','สถิติ'],['plan','🗓','แผนเรียน'],['admin','👤','บัญชีผู้ใช้'],['theme','🌓','สลับสว่าง / มืด'],['lock','🔒','ออกจากระบบ']]
+    .filter(([v])=>v==='admin'?isAdmin():v==='theme'||(v==='lock'?true:!(v==='sources'&&!BOOKS.length)));
   sheet.firstChild.innerHTML=items.map(([v,i,t])=>`<button type="button" data-m="${v}">${v==='admin'?ADM_IC:nlxIc(i)}<span>${t}</span></button>`).join('');
   sheet.classList.add('open');more.classList.add('on');
 });
