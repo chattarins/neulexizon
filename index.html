@@ -917,7 +917,10 @@ html body .wbox .rowi .th{font-size:20px;line-height:1.4}
 #rail [data-v=sources]{display:none!important}
 #pubLogin{width:min(360px,92vw);border:1px solid var(--line2);border-radius:24px;background:var(--solid);color:var(--text);padding:24px;text-align:center}
 #pubLogin::backdrop{background:var(--bg)}
-#pubLogin .pubLogo{width:64px;height:64px;margin:0 auto 8px;border-radius:20px;display:grid;place-items:center;background:var(--brand);color:var(--onbrand);font:700 30px var(--sans)}
+#pubLogin .pubLogo{display:block;width:96px;height:96px;margin:0 auto 10px}
+#pubLogin .pubName{margin:0;font:800 26px var(--sans);letter-spacing:.06em}
+#pubLogin .pubName b{color:var(--brand)}
+#pubLogin .pubTag{margin:4px 0 0;color:var(--muted);font-size:13px}
 #pubLogin form{display:grid;gap:10px;margin-top:14px}
 #pubLogin input{font:16px var(--sans);padding:13px;border-radius:14px;border:1px solid var(--line2);background:var(--field);color:var(--text)}
 #pubLogin .btn{justify-content:center;min-height:48px;border-radius:14px}
@@ -3712,13 +3715,15 @@ function paintAdmin(msg){
 /* ---------- ชุดสาธารณะ: เข้าสู่ระบบ / ออกจากระบบ (บัญชีเก็บในเครื่องนี้) ---------- */
 const SKEY='neulexizon-session';
 const userHash=(name,p)=>hash(name.toLowerCase()+':'+p);
+/* บัญชีที่เข้าได้ (เก็บเป็นค่าแฮชของ ชื่อ:รหัส ไม่ใส่ชื่อจริงลงไฟล์) เพิ่มคนใหม่ = เพิ่มค่าในรายการนี้ */
+const USERS=[3624636159];
 function enterUser(id){
   store.set(SKEY,id);switchAcct(id);unlock(true);
   const d=$('#pubLogin');if(d?.open)d.close();
 }
 function pubLogin(){
   const saved=store.get(SKEY);
-  if(saved&&ACCTS.list.some(a=>a.id===saved)&&!ACCT)return enterUser(saved);
+  if(saved&&ACCTS.list.some(a=>a.id===saved&&USERS.includes(a.h))&&!ACCT)return enterUser(saved);
   store.set(SKEY,'');unlock(true);
   let d=$('#pubLogin');
   if(!d){
@@ -3727,24 +3732,21 @@ function pubLogin(){
     d.addEventListener('close',()=>{if(!store.get(SKEY))d.showModal()});
     d.addEventListener('submit',e=>{
       e.preventDefault();
-      const f=e.target,name=f.nm.value.trim(),p=f.pw.value,make=e.submitter?.value==='new',say=m=>{$('#pubMsg').textContent=m};
-      if(!name)return say('ใส่ชื่อบัญชี');
-      if(!/^\d{4}$/.test(p))return say('รหัสต้องเป็นตัวเลข 4 หลัก');
-      const found=ACCTS.list.find(a=>a.name.toLowerCase()===name.toLowerCase());
-      if(make){
-        if(found)return say('มีชื่อนี้แล้ว');
-        const a={id:Date.now().toString(36),name,h:userHash(name,p)};
+      const f=e.target,name=f.nm.value.trim(),p=f.pw.value,h=userHash(name,p);
+      if(!name||!/^\d{4}$/.test(p)||!USERS.includes(h)){$('#pubMsg').textContent='ชื่อหรือรหัสไม่ถูกต้อง';return}
+      let a=ACCTS.list.find(x=>x.h===h);
+      if(!a){
+        a={id:'u'+h.toString(36),name,h};
         /* บัญชีแรกรับความคืบหน้าที่เคยเล่นไว้ในเครื่องนี้ */
         if(!ACCTS.list.length)for(const k of ['neulexizon-progress-v1','neulexizon-log-v1']){const v=store.get(k);if(v)store.set(k+'-'+a.id,v)}
-        ACCTS.list.push(a);saveAccts();return enterUser(a.id);
+        ACCTS.list.push(a);saveAccts();
       }
-      if(!found||found.h!==userHash(name,p))return say('ชื่อหรือรหัสไม่ถูกต้อง');
-      enterUser(found.id);
+      enterUser(a.id);
     });
   }
-  d.innerHTML=`<div class="pubLogo">늘</div><h2>Neulexizon</h2>
+  d.innerHTML=`<svg class="pubLogo" viewBox="0 0 96 96" role="img" aria-label="โลโก้ Neulexizon"><rect x="4" y="4" width="88" height="88" rx="26" style="fill:var(--brand)"/><g style="stroke:var(--onbrand);fill:none" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="48" cy="48" rx="37" ry="14" transform="rotate(-28 48 48)" stroke-width="1.6" opacity=".38"/><path d="M29 68V28L67 68V28" stroke-width="7"/></g><g style="fill:var(--onbrand)"><circle cx="29" cy="68" r="7"/><circle cx="29" cy="28" r="7"/><circle cx="67" cy="68" r="7"/><path d="M67 15q2 11 13 13q-11 2-13 13q-2-11-13-13q11-2 13-13z"/></g></svg><h2 class="pubName">NEU<b>LEXI</b>ZON</h2><p class="pubTag" lang="ko">늘 · 매일 만나는 한국어 단어</p>
   <form><input name="nm" placeholder="ชื่อ" maxlength="20" autocomplete="username"><input name="pw" type="password" placeholder="รหัส 4 หลัก" inputmode="numeric" maxlength="4" autocomplete="current-password">
-  <button class="btn primary" value="in">เข้าสู่ระบบ</button><button class="btn" value="new">สร้างบัญชีใหม่</button></form>
+  <button class="btn primary">เข้าสู่ระบบ</button></form>
   <div id="pubMsg" role="status"></div><small>บัญชีและความคืบหน้าเก็บไว้ในเครื่องนี้เท่านั้น</small>`;
   if(!d.open)d.showModal();
 }
