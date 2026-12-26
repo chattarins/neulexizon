@@ -914,6 +914,14 @@ html body .wbox .rowi .th{font-size:20px;line-height:1.4}
 #skinMenu .skc{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
 #skinColor{width:64px;height:36px;padding:0;border:1px solid var(--line2);border-radius:10px;background:none}
 
+/* กราฟ 3D: ไม่แสดงรายการหมวด/คำใต้กราฟ และตอนเต็มจอเหลือแค่ตัวกราฟ (+ปุ่มออก) */
+#gList,.hero .down{display:none!important}
+.view[data-view=galaxy] .hero:not(.full){height:calc(100svh - var(--hdr) - var(--tab))}
+.view[data-view=galaxy] .hero.full :is(.hud,.fwords,.target,.spd,.legend,.tele,.gauges,.ticker){display:none!important}
+.view[data-view=galaxy] .hero.full .ctl{left:auto;right:12px;top:auto;bottom:calc(env(safe-area-inset-bottom) + 12px)}
+.view[data-view=galaxy] .hero.full .ctl .btn:not(#fullBtn){display:none!important}
+.view[data-view=galaxy] .hero.full #fullBtn{opacity:.55}
+
 #rail [data-v=sources]{display:none!important}
 #pubLogin{width:min(360px,92vw);border:1px solid var(--line2);border-radius:24px;background:var(--solid);color:var(--text);padding:24px;text-align:center}
 #pubLogin::backdrop{background:var(--bg)}
